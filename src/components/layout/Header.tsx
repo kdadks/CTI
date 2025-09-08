@@ -13,6 +13,9 @@ const Header: React.FC = () => {
   const navigation = [
     { name: 'Home', href: '/', current: location.pathname === '/' },
     { name: 'Find Trials', href: '/trials', current: location.pathname === '/trials' },
+    ...(user && (user.role === 'project_manager' || user.role === 'admin') ? [{
+      name: 'Dashboard', href: '/dashboard', current: location.pathname.startsWith('/dashboard')
+    }] : []),
     { name: 'About', href: '/about', current: location.pathname === '/about' },
     { name: 'Contact', href: '/contact', current: location.pathname === '/contact' },
   ];
@@ -62,7 +65,11 @@ const Header: React.FC = () => {
               {user ? (
                 <div className="flex items-center space-x-4">
                   <Link
-                    to={user.role === 'professional' ? '/professional-portal' : '/patient-portal'}
+                    to={
+                      user.role === 'project_manager' ? '/dashboard' :
+                      user.role === 'professional' ? '/professional-portal' : 
+                      '/patient-portal'
+                    }
                     className="hidden sm:flex items-center space-x-2 px-3 py-2 text-sm font-medium text-red-100 hover:text-white transition-colors duration-200"
                   >
                     <User className="h-4 w-4" />
@@ -121,11 +128,15 @@ const Header: React.FC = () => {
               ))}
               {user && (
                 <Link
-                  to={user.role === 'professional' ? '/professional-portal' : '/patient-portal'}
+                  to={
+                    user.role === 'project_manager' ? '/dashboard' :
+                    user.role === 'professional' ? '/professional-portal' : 
+                    '/patient-portal'
+                  }
                   onClick={() => setIsMenuOpen(false)}
                   className="block px-3 py-2 text-base font-medium text-red-100 hover:text-white hover:bg-red-600 rounded-md transition-colors duration-200"
                 >
-                  My Portal
+                  {user.role === 'project_manager' ? 'Dashboard' : 'My Portal'}
                 </Link>
               )}
             </div>

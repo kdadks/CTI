@@ -5,7 +5,7 @@ interface User {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'patient' | 'professional' | 'admin';
+  role: 'patient' | 'professional' | 'project_manager' | 'admin';
 }
 
 interface AuthContextType {
@@ -31,7 +31,16 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => {
+    // Initialize from localStorage on app start
+    try {
+      const savedUser = localStorage.getItem('crc_user');
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch (error) {
+      console.error('Error parsing saved user:', error);
+      return null;
+    }
+  });
   const [isLoading, setIsLoading] = useState(false);
 
   const login = async (email: string, password: string): Promise<void> => {
@@ -40,7 +49,47 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 1000));
       
-      // Mock user data
+      // Demo accounts for different roles
+      const demoAccounts: Record<string, User> = {
+        'manager@cti.ie': {
+          id: 'pm1',
+          email: 'manager@cti.ie',
+          firstName: 'Sarah',
+          lastName: 'O\'Connor',
+          role: 'project_manager'
+        },
+        'dr.johnson@stjames.ie': {
+          id: 'prof1',
+          email: 'dr.johnson@stjames.ie',
+          firstName: 'Dr. Sarah',
+          lastName: 'Johnson',
+          role: 'professional'
+        },
+        'admin@cti.ie': {
+          id: 'admin1',
+          email: 'admin@cti.ie',
+          firstName: 'Michael',
+          lastName: 'Murphy',
+          role: 'admin'
+        },
+        'patient@example.com': {
+          id: 'patient1',
+          email: 'patient@example.com',
+          firstName: 'John',
+          lastName: 'Smith',
+          role: 'patient'
+        }
+      };
+
+      // Check if it's a demo account
+      const demoUser = demoAccounts[email.toLowerCase()];
+      if (demoUser && password === 'demo123') {
+        setUser(demoUser);
+        localStorage.setItem('crc_user', JSON.stringify(demoUser));
+        return;
+      }
+      
+      // Fallback mock user logic
       const mockUser: User = {
         id: '1',
         email,
@@ -50,6 +99,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       };
       
       setUser(mockUser);
+      localStorage.setItem('crc_user', JSON.stringify(mockUser));
     } finally {
       setIsLoading(false);
     }
@@ -57,6 +107,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = () => {
     setUser(null);
+    localStorage.removeItem('crc_user');
   };
 
   const register = async (userData: Partial<User> & { email: string; password: string }): Promise<void> => {
@@ -74,6 +125,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       };
       
       setUser(newUser);
+      localStorage.setItem('crc_user', JSON.stringify(newUser));
     } finally {
       setIsLoading(false);
     }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   BarChart3,
   Users,
@@ -9,13 +9,27 @@ import {
   Download,
   Plus,
   Search,
-  Filter
+  Filter,
+  BookOpen,
+  Play,
+  CheckCircle,
+  AlertCircle,
+  Video,
+  Award
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { TrainingRequest } from '../types/dashboard';
+import { dashboardService } from '../services/dashboardService';
 
 const ProfessionalPortalPage: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [trainingRequests, setTrainingRequests] = useState<TrainingRequest[]>([]);
+  const [selectedTraining, setSelectedTraining] = useState<TrainingRequest | null>(null);
+  const [showTrainingModal, setShowTrainingModal] = useState(false);
+  const [assessmentAnswers, setAssessmentAnswers] = useState<{ [key: string]: number }>({});
+  const [assessmentStarted, setAssessmentStarted] = useState(false);
+  const [assessmentCompleted, setAssessmentCompleted] = useState(false);
 
   const dashboardStats = [
     { label: 'Active Trials', value: 12, change: '+2', trend: 'up', icon: FileText },
@@ -129,10 +143,101 @@ const ProfessionalPortalPage: React.FC = () => {
     }
   };
 
+  // Load training requests for the current user (assuming they are an investigator)
+  useEffect(() => {
+    const loadTrainingRequests = async () => {
+      if (user?.email) {
+        try {
+          // For demo purposes, we'll find the investigator by email and get their training requests
+          const investigators = await dashboardService.getInvestigators();
+          const currentInvestigator = investigators.find(inv => inv.email === user.email);
+          
+          if (currentInvestigator) {
+            const requests = await dashboardService.getTrainingRequestsByInvestigator(currentInvestigator.id);
+            setTrainingRequests(requests);
+          }
+        } catch (error) {
+          console.error('Error loading training requests:', error);
+        }
+      }
+    };
+
+    loadTrainingRequests();
+  }, [user?.email]);
+
+  const handleStartTraining = async (training: TrainingRequest) => {
+    setSelectedTraining(training);
+    setShowTrainingModal(true);
+    setAssessmentAnswers({});
+    setAssessmentStarted(false);
+    setAssessmentCompleted(false);
+
+    // Mark training as started if it's not already
+    if (training.status === 'Sent') {
+      try {
+        await dashboardService.startTraining(training.id);
+        // Refresh training requests
+        if (user?.email) {
+          const investigators = await dashboardService.getInvestigators();
+          const currentInvestigator = investigators.find(inv => inv.email === user.email);
+          if (currentInvestigator) {
+            const requests = await dashboardService.getTrainingRequestsByInvestigator(currentInvestigator.id);
+            setTrainingRequests(requests);
+          }
+        }
+      } catch (error) {
+        console.error('Error starting training:', error);
+      }
+    }
+  };
+
+  const handleStartAssessment = () => {
+    setAssessmentStarted(true);
+    setAssessmentAnswers({});
+  };
+
+  const handleAnswerChange = (questionId: string, selectedOption: number) => {
+    setAssessmentAnswers(prev => ({
+      ...prev,
+      [questionId]: selectedOption
+    }));
+  };
+
+  const handleSubmitAssessment = async () => {
+    if (!selectedTraining) return;
+
+    try {
+      const answers = Object.entries(assessmentAnswers).map(([questionId, selectedOption]) => ({
+        questionId,
+        selectedOption
+      }));
+
+      const result = await dashboardService.submitTrainingAssessment(selectedTraining.id, answers);
+      
+      setAssessmentCompleted(true);
+      
+      // Refresh training requests
+      if (user?.email) {
+        const investigators = await dashboardService.getInvestigators();
+        const currentInvestigator = investigators.find(inv => inv.email === user.email);
+        if (currentInvestigator) {
+          const requests = await dashboardService.getTrainingRequestsByInvestigator(currentInvestigator.id);
+          setTrainingRequests(requests);
+        }
+      }
+
+      // Update the selected training with the result
+      setSelectedTraining(result.request);
+    } catch (error) {
+      console.error('Error submitting assessment:', error);
+    }
+  };
+
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
     { id: 'trials', label: 'Trial Management', icon: FileText },
     { id: 'patients', label: 'Patient Management', icon: Users },
+    { id: 'training', label: 'Training', icon: BookOpen },
     { id: 'calendar', label: 'Schedule', icon: Calendar },
     { id: 'reports', label: 'Reports & Analytics', icon: TrendingUp }
   ];
@@ -431,6 +536,155 @@ const ProfessionalPortalPage: React.FC = () => {
               </div>
             )}
 
+            {activeTab === 'training' && (
+              <div className="space-y-6">
+                {trainingRequests.length > 0 ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {trainingRequests.map((training) => {
+                      const dueDate = training.dueDate ? new Date(training.dueDate) : null;
+                      const isOverdue = dueDate && dueDate < new Date();
+                      
+                      return (
+                        <div key={training.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-shadow">
+                          <div className="flex items-start justify-between mb-4">
+                            <div className="flex-1">
+                              <h3 className="text-lg font-semibold text-slate-900 mb-2">{training.courseName}</h3>
+                              <div className="flex items-center space-x-2 mb-2">
+                                <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                  {training.trainingType.replace('_', ' ')}
+                                </span>
+                                <span className={`px-2 py-1 text-xs rounded-full font-medium ${
+                                  training.status === 'Sent' 
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : training.status === 'In_Progress'
+                                      ? 'bg-blue-100 text-blue-800'
+                                      : training.status === 'Completed'
+                                        ? 'bg-green-100 text-green-800'
+                                        : training.status === 'Failed'
+                                          ? 'bg-red-100 text-red-800'
+                                          : 'bg-gray-100 text-gray-800'
+                                }`}>
+                                  {training.status.replace('_', ' ')}
+                                </span>
+                              </div>
+                              <p className="text-slate-600 text-sm line-clamp-2 mb-3">
+                                {training.description}
+                              </p>
+                              {dueDate && (
+                                <div className="flex items-center space-x-1 mb-3">
+                                  <Calendar className="h-4 w-4 text-slate-400" />
+                                  <span className={`text-sm ${isOverdue ? 'text-red-600' : 'text-slate-600'}`}>
+                                    Due: {dueDate.toLocaleDateString()}
+                                    {isOverdue && ' (Overdue)'}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Training Details */}
+                          <div className="space-y-3 mb-4">
+                            {training.videoUrl && (
+                              <div className="flex items-center space-x-2 text-sm text-slate-600">
+                                <Video className="h-4 w-4" />
+                                <span>Training video available</span>
+                              </div>
+                            )}
+                            <div className="flex items-center space-x-2 text-sm text-slate-600">
+                              <Award className="h-4 w-4" />
+                              <span>Passing score: {training.passingScore}%</span>
+                            </div>
+                            <div className="flex items-center space-x-2 text-sm text-slate-600">
+                              <FileText className="h-4 w-4" />
+                              <span>{training.assessmentQuestions.length} assessment questions</span>
+                            </div>
+                          </div>
+
+                          {/* Progress/Results */}
+                          {training.status === 'Completed' && training.score !== undefined && (
+                            <div className="mb-4 p-3 bg-green-50 rounded-lg">
+                              <div className="flex items-center space-x-2 text-green-800">
+                                <CheckCircle className="h-4 w-4" />
+                                <span className="font-medium">Completed</span>
+                              </div>
+                              <p className="text-sm text-green-700 mt-1">
+                                Final Score: {training.score.toFixed(1)}% 
+                                {training.score >= training.passingScore ? ' ✓ Passed' : ' ✗ Failed'}
+                              </p>
+                              {training.completedAt && (
+                                <p className="text-sm text-green-600">
+                                  Completed: {new Date(training.completedAt).toLocaleDateString()}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {training.status === 'Failed' && training.score !== undefined && (
+                            <div className="mb-4 p-3 bg-red-50 rounded-lg">
+                              <div className="flex items-center space-x-2 text-red-800">
+                                <AlertCircle className="h-4 w-4" />
+                                <span className="font-medium">Failed</span>
+                              </div>
+                              <p className="text-sm text-red-700 mt-1">
+                                Score: {training.score.toFixed(1)}% (Required: {training.passingScore}%)
+                              </p>
+                              <p className="text-sm text-red-600">
+                                Attempts: {training.attempts.length}
+                              </p>
+                            </div>
+                          )}
+
+                          {training.status === 'In_Progress' && (
+                            <div className="mb-4 p-3 bg-blue-50 rounded-lg">
+                              <div className="flex items-center space-x-2 text-blue-800">
+                                <Clock className="h-4 w-4" />
+                                <span className="font-medium">In Progress</span>
+                              </div>
+                              {training.startedAt && (
+                                <p className="text-sm text-blue-600">
+                                  Started: {new Date(training.startedAt).toLocaleDateString()}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Action Button */}
+                          <button
+                            onClick={() => handleStartTraining(training)}
+                            className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${
+                              training.status === 'Completed' 
+                                ? 'bg-slate-100 text-slate-600 cursor-default'
+                                : training.status === 'Failed'
+                                  ? 'bg-red-600 text-white hover:bg-red-700'
+                                  : 'bg-blue-600 text-white hover:bg-blue-700'
+                            }`}
+                            disabled={training.status === 'Completed'}
+                          >
+                            {training.status === 'Completed' 
+                              ? 'Training Completed'
+                              : training.status === 'Failed'
+                                ? 'Retake Training'
+                                : training.status === 'In_Progress'
+                                  ? 'Continue Training'
+                                  : 'Start Training'
+                            }
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12 text-center">
+                    <BookOpen className="h-16 w-16 text-slate-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-medium text-slate-900 mb-2">No Training Requests</h3>
+                    <p className="text-slate-600">
+                      You don't have any training requests at this time. Training requests from your project manager will appear here.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
             {activeTab === 'reports' && (
               <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                 <div className="flex items-center justify-between mb-6">
@@ -489,6 +743,226 @@ const ProfessionalPortalPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Training Modal */}
+      {showTrainingModal && selectedTraining && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
+            <div className="sticky top-0 bg-white border-b border-slate-200 p-6 rounded-t-xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">{selectedTraining.courseName}</h2>
+                  <p className="text-sm text-slate-600 mt-1">{selectedTraining.trainingType.replace('_', ' ')} Training</p>
+                </div>
+                <button
+                  onClick={() => setShowTrainingModal(false)}
+                  className="text-slate-400 hover:text-slate-600 p-2"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6">
+              {!assessmentStarted ? (
+                <div className="space-y-6">
+                  {/* Training Description */}
+                  <div>
+                    <h3 className="text-lg font-medium text-slate-900 mb-3">Course Description</h3>
+                    <p className="text-slate-700 leading-relaxed">{selectedTraining.description}</p>
+                  </div>
+
+                  {/* Training Video */}
+                  {selectedTraining.videoUrl && (
+                    <div>
+                      <h3 className="text-lg font-medium text-slate-900 mb-3 flex items-center">
+                        <Video className="h-5 w-5 mr-2" />
+                        Training Video
+                      </h3>
+                      <div className="bg-slate-100 rounded-lg p-8 text-center">
+                        <Play className="h-12 w-12 text-slate-400 mx-auto mb-4" />
+                        <p className="text-slate-600 mb-4">Training video available</p>
+                        <a
+                          href={selectedTraining.videoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                        >
+                          <Play className="h-4 w-4 mr-2" />
+                          Watch Training Video
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Training Materials */}
+                  {selectedTraining.documentUrls.length > 0 && (
+                    <div>
+                      <h3 className="text-lg font-medium text-slate-900 mb-3">Training Materials</h3>
+                      <div className="space-y-2">
+                        {selectedTraining.documentUrls.map((url, index) => (
+                          <a
+                            key={index}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center p-3 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+                          >
+                            <FileText className="h-4 w-4 text-slate-400 mr-3" />
+                            <span className="text-slate-700">Training Document {index + 1}</span>
+                            <Download className="h-4 w-4 text-slate-400 ml-auto" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Assessment Info */}
+                  <div className="bg-blue-50 rounded-lg p-4">
+                    <h3 className="text-lg font-medium text-blue-900 mb-2">Assessment Information</h3>
+                    <div className="space-y-2 text-sm text-blue-800">
+                      <p>• {selectedTraining.assessmentQuestions.length} multiple choice questions</p>
+                      <p>• Passing score: {selectedTraining.passingScore}%</p>
+                      <p>• You can retake the assessment if needed</p>
+                      {selectedTraining.dueDate && (
+                        <p>• Due date: {new Date(selectedTraining.dueDate).toLocaleDateString()}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Notes */}
+                  {selectedTraining.notes && (
+                    <div>
+                      <h3 className="text-lg font-medium text-slate-900 mb-3">Additional Instructions</h3>
+                      <div className="bg-slate-50 rounded-lg p-4">
+                        <p className="text-slate-700">{selectedTraining.notes}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Start Assessment Button */}
+                  <div className="flex justify-end pt-4 border-t border-slate-200">
+                    <button
+                      onClick={handleStartAssessment}
+                      className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2"
+                    >
+                      <Award className="h-4 w-4" />
+                      <span>Start Assessment</span>
+                    </button>
+                  </div>
+                </div>
+              ) : !assessmentCompleted ? (
+                <div className="space-y-6">
+                  {/* Assessment Header */}
+                  <div className="text-center pb-4 border-b border-slate-200">
+                    <h3 className="text-lg font-medium text-slate-900">Assessment</h3>
+                    <p className="text-sm text-slate-600 mt-1">
+                      Answer all questions to complete the training. Passing score: {selectedTraining.passingScore}%
+                    </p>
+                  </div>
+
+                  {/* Questions */}
+                  <div className="space-y-6">
+                    {selectedTraining.assessmentQuestions.map((question, qIndex) => (
+                      <div key={question.id} className="bg-slate-50 rounded-lg p-6">
+                        <h4 className="font-medium text-slate-900 mb-4">
+                          Question {qIndex + 1} of {selectedTraining.assessmentQuestions.length}
+                        </h4>
+                        <p className="text-slate-800 mb-4">{question.question}</p>
+                        
+                        <div className="space-y-3">
+                          {question.options.map((option, oIndex) => (
+                            <label key={oIndex} className="flex items-start space-x-3 cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`question-${question.id}`}
+                                value={oIndex}
+                                checked={assessmentAnswers[question.id] === oIndex}
+                                onChange={() => handleAnswerChange(question.id, oIndex)}
+                                className="mt-1 text-blue-600 focus:ring-blue-500"
+                              />
+                              <span className="text-slate-700">{option}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Submit Assessment */}
+                  <div className="flex justify-between items-center pt-4 border-t border-slate-200">
+                    <p className="text-sm text-slate-600">
+                      Progress: {Object.keys(assessmentAnswers).length} / {selectedTraining.assessmentQuestions.length} answered
+                    </p>
+                    <button
+                      onClick={handleSubmitAssessment}
+                      disabled={Object.keys(assessmentAnswers).length !== selectedTraining.assessmentQuestions.length}
+                      className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Submit Assessment
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  {selectedTraining.score !== undefined && selectedTraining.score >= selectedTraining.passingScore ? (
+                    <div>
+                      <CheckCircle className="h-16 w-16 text-green-600 mx-auto mb-4" />
+                      <h3 className="text-2xl font-bold text-green-900 mb-2">Congratulations!</h3>
+                      <p className="text-lg text-green-800 mb-4">You've successfully completed the training.</p>
+                      <div className="bg-green-50 rounded-lg p-4 mb-6">
+                        <p className="text-green-800">
+                          <span className="font-semibold">Final Score: {selectedTraining.score.toFixed(1)}%</span>
+                          <br />
+                          <span className="text-sm">Required: {selectedTraining.passingScore}%</span>
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setShowTrainingModal(false)}
+                        className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <AlertCircle className="h-16 w-16 text-red-600 mx-auto mb-4" />
+                      <h3 className="text-2xl font-bold text-red-900 mb-2">Assessment Not Passed</h3>
+                      <p className="text-lg text-red-800 mb-4">You'll need to retake the training.</p>
+                      <div className="bg-red-50 rounded-lg p-4 mb-6">
+                        <p className="text-red-800">
+                          <span className="font-semibold">Score: {selectedTraining.score?.toFixed(1)}%</span>
+                          <br />
+                          <span className="text-sm">Required: {selectedTraining.passingScore}%</span>
+                        </p>
+                      </div>
+                      <div className="flex space-x-4 justify-center">
+                        <button
+                          onClick={() => setShowTrainingModal(false)}
+                          className="px-6 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
+                        >
+                          Close
+                        </button>
+                        <button
+                          onClick={() => {
+                            setAssessmentStarted(false);
+                            setAssessmentCompleted(false);
+                            setAssessmentAnswers({});
+                          }}
+                          className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                        >
+                          Try Again
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

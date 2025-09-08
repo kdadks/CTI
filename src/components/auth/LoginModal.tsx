@@ -186,11 +186,21 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
             </div>
 
             {isLogin && (
-              <div className="mt-4 text-center">
-                <p className="text-xs text-slate-500 mb-2">Demo Accounts:</p>
-                <div className="space-y-1 text-xs text-slate-600">
-                  <p>Patient: patient@demo.com / password</p>
-                  <p>Professional: dr.smith@demo.com / password</p>
+              <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-3">
+                <p className="text-sm font-semibold text-blue-900 mb-2">Demo Accounts</p>
+                <div className="space-y-2 text-sm text-blue-800">
+                  <div>
+                    <p className="font-medium">Project Manager (Dashboard Access):</p>
+                    <p className="font-mono bg-blue-100 px-2 py-1 rounded">manager@cti.ie / demo123</p>
+                  </div>
+                  <div>
+                    <p className="font-medium">Healthcare Professional:</p>
+                    <p className="font-mono bg-blue-100 px-2 py-1 rounded">dr.johnson@stjames.ie / demo123</p>
+                  </div>
+                  <div>
+                    <p className="font-medium">Patient:</p>
+                    <p className="font-mono bg-blue-100 px-2 py-1 rounded">patient@example.com / demo123</p>
+                  </div>
                 </div>
               </div>
             )}
