@@ -545,130 +545,136 @@ const ProfessionalPortalPage: React.FC = () => {
                       const isOverdue = dueDate && dueDate < new Date();
                       
                       return (
-                        <div key={training.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-shadow">
-                          <div className="flex items-start justify-between mb-4">
-                            <div className="flex-1">
-                              <h3 className="text-lg font-semibold text-slate-900 mb-2">{training.courseName}</h3>
-                              <div className="flex items-center space-x-2 mb-2">
-                                <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
-                                  {training.trainingType.replace('_', ' ')}
-                                </span>
-                                <span className={`px-2 py-1 text-xs rounded-full font-medium ${
-                                  training.status === 'Sent' 
-                                    ? 'bg-yellow-100 text-yellow-800'
-                                    : training.status === 'In_Progress'
-                                      ? 'bg-blue-100 text-blue-800'
-                                      : training.status === 'Completed'
-                                        ? 'bg-green-100 text-green-800'
-                                        : training.status === 'Failed'
-                                          ? 'bg-red-100 text-red-800'
-                                          : 'bg-gray-100 text-gray-800'
-                                }`}>
-                                  {training.status.replace('_', ' ')}
-                                </span>
-                              </div>
-                              <p className="text-slate-600 text-sm line-clamp-2 mb-3">
-                                {training.description}
-                              </p>
-                              {dueDate && (
-                                <div className="flex items-center space-x-1 mb-3">
-                                  <Calendar className="h-4 w-4 text-slate-400" />
-                                  <span className={`text-sm ${isOverdue ? 'text-red-600' : 'text-slate-600'}`}>
-                                    Due: {dueDate.toLocaleDateString()}
-                                    {isOverdue && ' (Overdue)'}
+                        <div key={training.id} className="bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow flex flex-col h-full">
+                          <div className="p-6 flex-1 flex flex-col">
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="flex-1">
+                                <h3 className="text-lg font-semibold text-slate-900 mb-2">{training.courseName}</h3>
+                                <div className="flex items-center space-x-2 mb-2">
+                                  <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                    {training.trainingType.replace('_', ' ')}
                                   </span>
+                                  <span className={`px-2 py-1 text-xs rounded-full font-medium ${
+                                    training.status === 'Sent' 
+                                      ? 'bg-yellow-100 text-yellow-800'
+                                      : training.status === 'In_Progress'
+                                        ? 'bg-blue-100 text-blue-800'
+                                        : training.status === 'Completed'
+                                          ? 'bg-green-100 text-green-800'
+                                          : training.status === 'Failed'
+                                            ? 'bg-red-100 text-red-800'
+                                            : 'bg-gray-100 text-gray-800'
+                                  }`}>
+                                    {training.status.replace('_', ' ')}
+                                  </span>
+                                </div>
+                                <p className="text-slate-600 text-sm line-clamp-2 mb-3">
+                                  {training.description}
+                                </p>
+                                {dueDate && (
+                                  <div className="flex items-center space-x-1 mb-3">
+                                    <Calendar className="h-4 w-4 text-slate-400" />
+                                    <span className={`text-sm ${isOverdue ? 'text-red-600' : 'text-slate-600'}`}>
+                                      Due: {dueDate.toLocaleDateString()}
+                                      {isOverdue && ' (Overdue)'}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Training Details */}
+                            <div className="space-y-3 mb-4 flex-1">
+                              {training.videoUrl && (
+                                <div className="flex items-center space-x-2 text-sm text-slate-600">
+                                  <Video className="h-4 w-4" />
+                                  <span>Training video available</span>
+                                </div>
+                              )}
+                              <div className="flex items-center space-x-2 text-sm text-slate-600">
+                                <Award className="h-4 w-4" />
+                                <span>Passing score: {training.passingScore}%</span>
+                              </div>
+                              <div className="flex items-center space-x-2 text-sm text-slate-600">
+                                <FileText className="h-4 w-4" />
+                                <span>{training.assessmentQuestions.length} assessment questions</span>
+                              </div>
+                            </div>
+
+                            {/* Progress/Results */}
+                            <div className="mb-4">
+                              {training.status === 'Completed' && training.score !== undefined && (
+                                <div className="p-3 bg-green-50 rounded-lg">
+                                  <div className="flex items-center space-x-2 text-green-800">
+                                    <CheckCircle className="h-4 w-4" />
+                                    <span className="font-medium">Completed</span>
+                                  </div>
+                                  <p className="text-sm text-green-700 mt-1">
+                                    Final Score: {training.score.toFixed(1)}% 
+                                    {training.score >= training.passingScore ? ' ✓ Passed' : ' ✗ Failed'}
+                                  </p>
+                                  {training.completedAt && (
+                                    <p className="text-sm text-green-600">
+                                      Completed: {new Date(training.completedAt).toLocaleDateString()}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
+                              {training.status === 'Failed' && training.score !== undefined && (
+                                <div className="p-3 bg-red-50 rounded-lg">
+                                  <div className="flex items-center space-x-2 text-red-800">
+                                    <AlertCircle className="h-4 w-4" />
+                                    <span className="font-medium">Failed</span>
+                                  </div>
+                                  <p className="text-sm text-red-700 mt-1">
+                                    Score: {training.score.toFixed(1)}% (Required: {training.passingScore}%)
+                                  </p>
+                                  <p className="text-sm text-red-600">
+                                    Attempts: {training.attempts.length}
+                                  </p>
+                                </div>
+                              )}
+
+                              {training.status === 'In_Progress' && (
+                                <div className="p-3 bg-blue-50 rounded-lg">
+                                  <div className="flex items-center space-x-2 text-blue-800">
+                                    <Clock className="h-4 w-4" />
+                                    <span className="font-medium">In Progress</span>
+                                  </div>
+                                  {training.startedAt && (
+                                    <p className="text-sm text-blue-600">
+                                      Started: {new Date(training.startedAt).toLocaleDateString()}
+                                    </p>
+                                  )}
                                 </div>
                               )}
                             </div>
                           </div>
 
-                          {/* Training Details */}
-                          <div className="space-y-3 mb-4">
-                            {training.videoUrl && (
-                              <div className="flex items-center space-x-2 text-sm text-slate-600">
-                                <Video className="h-4 w-4" />
-                                <span>Training video available</span>
-                              </div>
-                            )}
-                            <div className="flex items-center space-x-2 text-sm text-slate-600">
-                              <Award className="h-4 w-4" />
-                              <span>Passing score: {training.passingScore}%</span>
-                            </div>
-                            <div className="flex items-center space-x-2 text-sm text-slate-600">
-                              <FileText className="h-4 w-4" />
-                              <span>{training.assessmentQuestions.length} assessment questions</span>
-                            </div>
-                          </div>
-
-                          {/* Progress/Results */}
-                          {training.status === 'Completed' && training.score !== undefined && (
-                            <div className="mb-4 p-3 bg-green-50 rounded-lg">
-                              <div className="flex items-center space-x-2 text-green-800">
-                                <CheckCircle className="h-4 w-4" />
-                                <span className="font-medium">Completed</span>
-                              </div>
-                              <p className="text-sm text-green-700 mt-1">
-                                Final Score: {training.score.toFixed(1)}% 
-                                {training.score >= training.passingScore ? ' ✓ Passed' : ' ✗ Failed'}
-                              </p>
-                              {training.completedAt && (
-                                <p className="text-sm text-green-600">
-                                  Completed: {new Date(training.completedAt).toLocaleDateString()}
-                                </p>
-                              )}
-                            </div>
-                          )}
-
-                          {training.status === 'Failed' && training.score !== undefined && (
-                            <div className="mb-4 p-3 bg-red-50 rounded-lg">
-                              <div className="flex items-center space-x-2 text-red-800">
-                                <AlertCircle className="h-4 w-4" />
-                                <span className="font-medium">Failed</span>
-                              </div>
-                              <p className="text-sm text-red-700 mt-1">
-                                Score: {training.score.toFixed(1)}% (Required: {training.passingScore}%)
-                              </p>
-                              <p className="text-sm text-red-600">
-                                Attempts: {training.attempts.length}
-                              </p>
-                            </div>
-                          )}
-
-                          {training.status === 'In_Progress' && (
-                            <div className="mb-4 p-3 bg-blue-50 rounded-lg">
-                              <div className="flex items-center space-x-2 text-blue-800">
-                                <Clock className="h-4 w-4" />
-                                <span className="font-medium">In Progress</span>
-                              </div>
-                              {training.startedAt && (
-                                <p className="text-sm text-blue-600">
-                                  Started: {new Date(training.startedAt).toLocaleDateString()}
-                                </p>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Action Button */}
-                          <button
-                            onClick={() => handleStartTraining(training)}
-                            className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${
-                              training.status === 'Completed' 
-                                ? 'bg-slate-100 text-slate-600 cursor-default'
+                          {/* Action Button - Always at bottom */}
+                          <div className="px-6 pb-6">
+                            <button
+                              onClick={() => handleStartTraining(training)}
+                              className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${
+                                training.status === 'Completed' 
+                                  ? 'bg-slate-100 text-slate-600 cursor-default'
+                                  : training.status === 'Failed'
+                                    ? 'bg-red-600 text-white hover:bg-red-700'
+                                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                              }`}
+                              disabled={training.status === 'Completed'}
+                            >
+                              {training.status === 'Completed' 
+                                ? 'Training Completed'
                                 : training.status === 'Failed'
-                                  ? 'bg-red-600 text-white hover:bg-red-700'
-                                  : 'bg-blue-600 text-white hover:bg-blue-700'
-                            }`}
-                            disabled={training.status === 'Completed'}
-                          >
-                            {training.status === 'Completed' 
-                              ? 'Training Completed'
-                              : training.status === 'Failed'
-                                ? 'Retake Training'
-                                : training.status === 'In_Progress'
-                                  ? 'Continue Training'
-                                  : 'Start Training'
-                            }
-                          </button>
+                                  ? 'Retake Training'
+                                  : training.status === 'In_Progress'
+                                    ? 'Continue Training'
+                                    : 'Start Training'
+                              }
+                            </button>
+                          </div>
                         </div>
                       );
                     })}

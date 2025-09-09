@@ -11,6 +11,7 @@ import {
   Plus,
   Users,
   UserCog,
+  User,
   X,
   Mail,
   Phone,
@@ -221,27 +222,51 @@ const PMPortalPage: React.FC = () => {
     }
   };
 
-  const handleSendTraining = (investigator: Investigator) => {
+  const handleSendTraining = (investigator: Investigator, specificTraining?: InvestigatorTraining) => {
     setSelectedInvestigator(investigator);
     setShowTrainingModal(true);
-    setTrainingRequest({
-      courseName: '',
-      trainingType: 'GCP',
-      description: '',
-      videoUrl: '',
-      documentUrls: [],
-      dueDate: '',
-      passingScore: 80,
-      notes: '',
-      assessmentQuestions: [
-        {
-          question: '',
-          options: ['', '', '', ''],
-          correctAnswer: 0,
-          explanation: ''
-        }
-      ]
-    });
+    
+    // Pre-fill form with specific training details if provided
+    if (specificTraining) {
+      setTrainingRequest({
+        courseName: specificTraining.courseName,
+        trainingType: specificTraining.trainingType,
+        description: `Training request for: ${specificTraining.courseName}\n\nProvider: ${specificTraining.provider}`,
+        videoUrl: '',
+        documentUrls: [],
+        dueDate: '',
+        passingScore: 80,
+        notes: `Pre-existing training requirement from ${specificTraining.provider}`,
+        assessmentQuestions: [
+          {
+            question: `What is the primary objective of ${specificTraining.courseName}?`,
+            options: ['Option A', 'Option B', 'Option C', 'Option D'],
+            correctAnswer: 0,
+            explanation: ''
+          }
+        ]
+      });
+    } else {
+      // Default empty form for new training request
+      setTrainingRequest({
+        courseName: '',
+        trainingType: 'GCP',
+        description: '',
+        videoUrl: '',
+        documentUrls: [],
+        dueDate: '',
+        passingScore: 80,
+        notes: '',
+        assessmentQuestions: [
+          {
+            question: '',
+            options: ['', '', '', ''],
+            correctAnswer: 0,
+            explanation: ''
+          }
+        ]
+      });
+    }
   };
 
   const handleConfirmTrainingRequest = async () => {
@@ -266,6 +291,9 @@ const PMPortalPage: React.FC = () => {
       // Refresh investigators data
       const updatedInvestigators = await dashboardService.getInvestigators();
       setInvestigators(updatedInvestigators);
+      
+      // Show success message
+      alert(`Training request "${trainingRequest.courseName}" has been sent successfully to ${selectedInvestigator.firstName} ${selectedInvestigator.lastName} (${selectedInvestigator.email})`);
       
       setShowTrainingModal(false);
       setSelectedInvestigator(null);
@@ -675,28 +703,151 @@ const PMPortalPage: React.FC = () => {
             )}
 
             {activeTab === 'sites' && (
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-bold text-slate-900">Site Management</h2>
-                  <Link
-                    to="/dashboard/sites/new"
-                    className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center space-x-2"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>New Site</span>
-                  </Link>
-                </div>
-                <div className="text-center py-12">
-                  <Building2 className="h-16 w-16 text-slate-400 mx-auto mb-4" />
-                  <p className="text-slate-600 mb-4">Manage your research sites</p>
-                  <div className="space-y-2">
+              <div className="space-y-6">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-xl font-bold text-slate-900">Site Management</h2>
                     <Link
-                      to="/dashboard/sites"
-                      className="block px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors"
+                      to="/dashboard/sites/new"
+                      className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center space-x-2"
                     >
-                      View All Sites
+                      <Plus className="h-4 w-4" />
+                      <span>New Site</span>
                     </Link>
                   </div>
+
+                  {/* Sites List */}
+                  {sites.length > 0 ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      {sites.map((site) => {
+                        const patientCapacityUsed = (site.currentPatientCount / site.maxPatientCapacity) * 100;
+
+                        return (
+                          <div key={site.id} className="border border-slate-200 rounded-lg p-6 hover:shadow-md transition-shadow">
+                            {/* Header */}
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="flex-1">
+                                <h3 className="text-lg font-semibold text-slate-900 mb-1">{site.name}</h3>
+                                <div className="flex items-center text-slate-600 mb-2">
+                                  <MapPin className="h-4 w-4 mr-1" />
+                                  <span className="text-sm">{site.location}</span>
+                                </div>
+                                <p className="text-slate-500 text-sm line-clamp-2">{site.address}</p>
+                              </div>
+                              <div className={`px-3 py-1 rounded-full text-xs font-medium ${
+                                site.isActive 
+                                  ? 'bg-green-100 text-green-800' 
+                                  : 'bg-red-100 text-red-800'
+                              }`}>
+                                {site.isActive ? 'Active' : 'Inactive'}
+                              </div>
+                            </div>
+
+                            {/* Patient Capacity */}
+                            <div className="mb-4">
+                              <div className="flex items-center justify-between text-sm mb-2">
+                                <span className="text-slate-600">Patient Capacity</span>
+                                <span className="font-medium text-slate-900">
+                                  {site.currentPatientCount} / {site.maxPatientCapacity} patients
+                                </span>
+                              </div>
+                              <div className="w-full bg-slate-200 rounded-full h-2">
+                                <div
+                                  className={`h-2 rounded-full transition-all duration-300 ${
+                                    patientCapacityUsed > 80 
+                                      ? 'bg-red-500' 
+                                      : patientCapacityUsed > 60 
+                                        ? 'bg-yellow-500' 
+                                        : 'bg-green-500'
+                                  }`}
+                                  style={{ width: `${Math.min(patientCapacityUsed, 100)}%` }}
+                                ></div>
+                              </div>
+                              <div className="text-xs text-slate-500 mt-1">
+                                {patientCapacityUsed.toFixed(1)}% capacity used
+                              </div>
+                            </div>
+
+                            {/* Contact Information */}
+                            <div className="mb-4">
+                              <h4 className="text-sm font-medium text-slate-700 mb-2">Contact Information</h4>
+                              <div className="space-y-1 text-sm">
+                                <div className="flex items-center text-slate-600">
+                                  <User className="h-3 w-3 mr-2" />
+                                  <span>{site.contactPerson}</span>
+                                </div>
+                                <div className="flex items-center text-slate-600">
+                                  <Mail className="h-3 w-3 mr-2" />
+                                  <span>{site.contactEmail}</span>
+                                </div>
+                                <div className="flex items-center text-slate-600">
+                                  <Phone className="h-3 w-3 mr-2" />
+                                  <span>{site.contactPhone}</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Capabilities */}
+                            <div className="mb-4">
+                              <h4 className="text-sm font-medium text-slate-700 mb-2">Research Capabilities</h4>
+                              <div className="flex flex-wrap gap-1">
+                                {site.capabilities.slice(0, 3).map((capability, index) => (
+                                  <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">
+                                    {capability}
+                                  </span>
+                                ))}
+                                {site.capabilities.length > 3 && (
+                                  <span className="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded">
+                                    +{site.capabilities.length - 3} more
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Certifications */}
+                            <div className="mb-6">
+                              <h4 className="text-sm font-medium text-slate-700 mb-2">Certifications</h4>
+                              <div className="flex flex-wrap gap-1">
+                                {site.certifications.slice(0, 2).map((cert, index) => (
+                                  <span key={index} className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded">
+                                    {cert}
+                                  </span>
+                                ))}
+                                {site.certifications.length > 2 && (
+                                  <span className="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded">
+                                    +{site.certifications.length - 2} more
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex space-x-3 pt-4 border-t border-slate-100">
+                              <button className="flex-1 px-4 py-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition-colors text-sm font-medium">
+                                View Details
+                              </button>
+                              <button className="flex-1 px-4 py-2 bg-slate-50 text-slate-700 rounded-lg hover:bg-slate-100 transition-colors text-sm font-medium">
+                                Edit Site
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12">
+                      <Building2 className="h-16 w-16 text-slate-400 mx-auto mb-4" />
+                      <h3 className="text-lg font-medium text-slate-900 mb-2">No sites yet</h3>
+                      <p className="text-slate-600 mb-6">Get started by creating your first research site.</p>
+                      <Link
+                        to="/dashboard/sites/new"
+                        className="inline-flex items-center px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create First Site
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1096,9 +1247,18 @@ const PMPortalPage: React.FC = () => {
 
                 {/* Training */}
                 <div className="bg-slate-50 rounded-lg p-4">
-                  <div className="flex items-center space-x-2 mb-4">
-                    <BookOpen className="h-5 w-5 text-slate-600" />
-                    <h4 className="text-lg font-medium text-slate-900">Training</h4>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center space-x-2">
+                      <BookOpen className="h-5 w-5 text-slate-600" />
+                      <h4 className="text-lg font-medium text-slate-900">Training</h4>
+                    </div>
+                    <button
+                      onClick={() => handleSendTraining(selectedInvestigator)}
+                      className="px-3 py-1.5 bg-orange-600 text-white text-sm rounded-lg hover:bg-orange-700 transition-colors flex items-center space-x-1"
+                    >
+                      <Send className="h-3 w-3" />
+                      <span>Send Training Request</span>
+                    </button>
                   </div>
                   <div className="space-y-3">
                     {selectedInvestigator.training.length > 0 ? (
@@ -1106,17 +1266,28 @@ const PMPortalPage: React.FC = () => {
                         <div key={training.id} className="border border-slate-200 rounded-lg p-3">
                           <div className="flex items-center justify-between mb-2">
                             <h5 className="font-medium text-slate-900">{training.courseName}</h5>
-                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              training.status === 'Completed' 
-                                ? 'bg-green-100 text-green-800'
-                                : training.status === 'Pending' 
-                                  ? 'bg-yellow-100 text-yellow-800'
-                                  : training.status === 'In_Progress'
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : 'bg-red-100 text-red-800'
-                            }`}>
-                              {training.status.replace('_', ' ')}
-                            </span>
+                            <div className="flex items-center space-x-2">
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                training.status === 'Completed' 
+                                  ? 'bg-green-100 text-green-800'
+                                  : training.status === 'Pending' 
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : training.status === 'In_Progress'
+                                      ? 'bg-blue-100 text-blue-800'
+                                      : 'bg-red-100 text-red-800'
+                              }`}>
+                                {training.status.replace('_', ' ')}
+                              </span>
+                              {training.status === 'Pending' && (
+                                <button
+                                  onClick={() => handleSendTraining(selectedInvestigator, training)}
+                                  className="px-2 py-1 bg-orange-100 text-orange-700 text-xs rounded hover:bg-orange-200 transition-colors"
+                                  title="Send formal training request for this pending training"
+                                >
+                                  Send Request
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <p className="text-sm text-slate-600 mb-1">
                             Type: {training.trainingType.replace('_', ' ')}

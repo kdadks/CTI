@@ -145,7 +145,7 @@ let sites: Site[] = [
     location: 'Dublin',
     address: 'James\'s Street, Dublin 8, Ireland',
     contactPerson: 'Dr. Sarah Johnson',
-    contactEmail: 'sarah.johnson@stjames.ie',
+    contactEmail: 'dr.johnson@stjames.ie',
     contactPhone: '+353-1-410-3000',
     isActive: true,
     capabilities: ['Phase I', 'Phase II', 'Phase III', 'Immunotherapy', 'Targeted Therapy'],
@@ -275,7 +275,7 @@ let investigators: Investigator[] = [
     firstName: 'Sarah',
     lastName: 'Johnson',
     title: 'Dr.',
-    email: 'sarah.johnson@stjames.ie',
+    email: 'dr.johnson@stjames.ie',
     phone: '+353-1-410-3001',
     medicalLicenseNumber: 'IMC-12345',
     specializations: ['Medical Oncology', 'Lung Cancer', 'Immunotherapy'],
@@ -319,6 +319,34 @@ let investigators: Investigator[] = [
         expiryDate: new Date('2025-11-20'),
         status: 'Completed',
         provider: 'Medical Education Institute'
+      },
+      {
+        id: 'train7',
+        courseName: 'GCP Refresher Training 2024',
+        trainingType: 'GCP',
+        status: 'Pending',
+        provider: 'ICH-GCP Training Institute'
+      },
+      {
+        id: 'train8',
+        courseName: 'Advanced Lung Cancer Protocols',
+        trainingType: 'Protocol_Specific',
+        status: 'Pending',
+        provider: 'Oncology Research Network'
+      },
+      {
+        id: 'train9',
+        courseName: 'Patient Safety in Phase II Trials',
+        trainingType: 'Safety',
+        status: 'Pending',
+        provider: 'Clinical Safety Institute'
+      },
+      {
+        id: 'train10',
+        courseName: 'Regulatory Updates 2024 - FDA Guidelines',
+        trainingType: 'Regulatory',
+        status: 'Pending',
+        provider: 'Regulatory Excellence Academy'
       }
     ],
     cv: '/documents/cv-sarah-johnson.pdf',
@@ -576,6 +604,85 @@ let trainingRequests: TrainingRequest[] = [
         passed: false
       }
     ]
+  },
+  {
+    id: 'tr3',
+    investigatorId: 'inv1',
+    investigatorName: 'Dr. Sarah Johnson',
+    courseName: 'GCP Refresher Training 2024',
+    trainingType: 'GCP',
+    description: 'Updated Good Clinical Practice guidelines and regulations for 2024. This comprehensive course covers recent changes in GCP standards, regulatory requirements, and best practices for clinical research.',
+    videoUrl: 'https://example.com/training/gcp-refresher-2024.mp4',
+    documentUrls: [
+      '/documents/gcp-guidelines-2024.pdf',
+      '/documents/ich-gcp-updates.pdf'
+    ],
+    assessmentQuestions: [
+      {
+        id: 'q6',
+        question: 'What is the primary responsibility of an investigator under GCP guidelines?',
+        options: [
+          'To recruit as many patients as possible',
+          'To ensure patient safety and data integrity',
+          'To complete the study within budget',
+          'To publish results quickly'
+        ],
+        correctAnswer: 1,
+        explanation: 'The primary responsibility of an investigator under GCP is to ensure patient safety and maintain data integrity throughout the study.'
+      },
+      {
+        id: 'q7',
+        question: 'How often should serious adverse events be reported to sponsors?',
+        options: [
+          'Within 24 hours',
+          'Within 48 hours',
+          'Within 72 hours',
+          'Within 1 week'
+        ],
+        correctAnswer: 0,
+        explanation: 'Serious adverse events must be reported to sponsors within 24 hours of becoming aware of the event.'
+      }
+    ],
+    dueDate: new Date('2024-12-15'),
+    status: 'Sent',
+    sentBy: 'pm1',
+    sentAt: new Date('2024-09-09'),
+    passingScore: 85,
+    attempts: [],
+    notes: 'Mandatory GCP refresher training for all active investigators.'
+  },
+  {
+    id: 'tr4',
+    investigatorId: 'inv1',
+    investigatorName: 'Dr. Sarah Johnson',
+    courseName: 'Advanced Lung Cancer Protocols',
+    trainingType: 'Protocol_Specific',
+    description: 'Training request for: Advanced Lung Cancer Protocols\n\nProvider: Oncology Research Network\n\nThis training covers the latest protocols and treatment approaches for advanced lung cancer clinical trials.',
+    videoUrl: 'https://example.com/training/lung-cancer-protocols.mp4',
+    documentUrls: [
+      '/documents/lung-cancer-protocols.pdf'
+    ],
+    assessmentQuestions: [
+      {
+        id: 'q8',
+        question: 'What is the primary objective of Advanced Lung Cancer Protocols?',
+        options: [
+          'To improve survival rates',
+          'To reduce treatment costs',
+          'To standardize care protocols',
+          'To evaluate new therapeutic approaches'
+        ],
+        correctAnswer: 3,
+        explanation: 'Advanced lung cancer protocols primarily aim to evaluate new therapeutic approaches and treatment modalities.'
+      }
+    ],
+    dueDate: new Date('2024-11-30'),
+    status: 'Sent',
+    sentBy: 'pm1',
+    sentAt: new Date('2024-09-09'),
+    passingScore: 80,
+    attempts: [],
+    notes: 'Pre-existing training requirement from Oncology Research Network'
   }
 ];
 
