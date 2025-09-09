@@ -23,7 +23,7 @@ import {
   Trash2,
   Video
 } from 'lucide-react';
-import { DashboardStats, Investigator, Site, Trial, CreateTrainingRequestData } from '../types/dashboard';
+import { DashboardStats, Investigator, Site, Trial, CreateTrainingRequestData, ProtocolReview, CreateProtocolReviewData } from '../types/dashboard';
 import { dashboardService } from '../services/dashboardService';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -77,7 +77,14 @@ const PMPortalPage: React.FC = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showTrainingModal, setShowTrainingModal] = useState(false);
+  const [showProtocolReviewModal, setShowProtocolReviewModal] = useState(false);
+  const [showProtocolReviewDetailsModal, setShowProtocolReviewDetailsModal] = useState(false);
+  const [showProtocolReviewResponsesModal, setShowProtocolReviewResponsesModal] = useState(false);
   const [selectedInvestigator, setSelectedInvestigator] = useState<Investigator | null>(null);
+  const [selectedTrial, setSelectedTrial] = useState<Trial | null>(null);
+  const [selectedProtocolReview, setSelectedProtocolReview] = useState<ProtocolReview | null>(null);
+  const [protocolReviews, setProtocolReviews] = useState<ProtocolReview[]>([]);
+  const [investigatorSiteAssociations, setInvestigatorSiteAssociations] = useState<any[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<'Principal_Investigator' | 'Sub_Investigator' | 'Study_Coordinator'>('Principal_Investigator');
   const [newInvestigator, setNewInvestigator] = useState({
@@ -109,12 +116,25 @@ const PMPortalPage: React.FC = () => {
       }
     ]
   });
+  const [protocolReviewRequest, setProtocolReviewRequest] = useState({
+    title: '',
+    description: '',
+    dueDate: '',
+    assignedProfessionals: [] as string[],
+    questions: [
+      {
+        question: '',
+        options: ['', '', '', '']
+      }
+    ]
+  });
 
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
     { id: 'trials', label: 'Trial Management', icon: FileText },
     { id: 'sites', label: 'Site Management', icon: Building2 },
     { id: 'investigators', label: 'Investigator Management', icon: UserCog },
+    { id: 'protocol-reviews', label: 'Protocol Reviews', icon: BookOpen },
     { id: 'analytics', label: 'Analytics & Reports', icon: TrendingUp },
     { id: 'users', label: 'User Management', icon: Users }
   ];
@@ -122,16 +142,20 @@ const PMPortalPage: React.FC = () => {
   useEffect(() => {
     const loadDashboardData = async () => {
       try {
-        const [dashboardStats, investigatorsData, sitesData, trialsData] = await Promise.all([
+        const [dashboardStats, investigatorsData, sitesData, trialsData, protocolReviewsData, associationsData] = await Promise.all([
           dashboardService.getDashboardStats(),
           dashboardService.getInvestigators(),
           dashboardService.getSites(),
-          dashboardService.getTrials()
+          dashboardService.getTrials(),
+          dashboardService.getProtocolReviews(),
+          dashboardService.getInvestigatorSiteAssociations()
         ]);
         setStats(dashboardStats);
         setInvestigators(investigatorsData);
         setSites(sitesData);
         setTrials(trialsData);
+        setProtocolReviews(protocolReviewsData);
+        setInvestigatorSiteAssociations(associationsData);
       } catch (error) {
         console.error('Error loading dashboard data:', error);
       } finally {
@@ -333,6 +357,114 @@ const PMPortalPage: React.FC = () => {
         assessmentQuestions: prev.assessmentQuestions.filter((_, i) => i !== index)
       }));
     }
+  };
+
+  const handleInitiateProtocolReview = (trial: Trial) => {
+    setSelectedTrial(trial);
+    setProtocolReviewRequest({
+      title: `Protocol Review for ${trial.title}`,
+      description: '',
+      dueDate: '',
+      assignedProfessionals: [],
+      questions: [
+        {
+          question: '',
+          options: ['', '', '', '']
+        }
+      ]
+    });
+    setShowProtocolReviewModal(true);
+  };
+
+  const handleConfirmProtocolReview = async () => {
+    if (!selectedTrial) return;
+
+    try {
+      const requestData: CreateProtocolReviewData = {
+        trialId: selectedTrial.id,
+        title: protocolReviewRequest.title,
+        description: protocolReviewRequest.description,
+        questions: protocolReviewRequest.questions.filter(q => q.question.trim()),
+        dueDate: protocolReviewRequest.dueDate ? new Date(protocolReviewRequest.dueDate) : undefined,
+        assignedProfessionals: protocolReviewRequest.assignedProfessionals
+      };
+
+      await dashboardService.createProtocolReview(requestData);
+      
+      // Refresh protocol reviews data
+      const updatedProtocolReviews = await dashboardService.getProtocolReviews();
+      setProtocolReviews(updatedProtocolReviews);
+      
+      // Show success message
+      const assignedNames = protocolReviewRequest.assignedProfessionals
+        .map(id => {
+          const investigator = investigators.find(inv => inv.id === id);
+          return investigator ? `${investigator.firstName} ${investigator.lastName}` : '';
+        })
+        .filter(Boolean);
+      
+      alert(`Protocol review "${protocolReviewRequest.title}" has been sent successfully to: ${assignedNames.join(', ')}`);
+      
+      setShowProtocolReviewModal(false);
+      setSelectedTrial(null);
+    } catch (error) {
+      console.error('Error creating protocol review:', error);
+    }
+  };
+
+  const addProtocolReviewQuestion = () => {
+    setProtocolReviewRequest(prev => ({
+      ...prev,
+      questions: [
+        ...prev.questions,
+        {
+          question: '',
+          options: ['', '', '', '']
+        }
+      ]
+    }));
+  };
+
+  const updateProtocolReviewQuestion = (index: number, field: string, value: any) => {
+    setProtocolReviewRequest(prev => ({
+      ...prev,
+      questions: prev.questions.map((q, i) => 
+        i === index ? { ...q, [field]: value } : q
+      )
+    }));
+  };
+
+  const removeProtocolReviewQuestion = (index: number) => {
+    if (protocolReviewRequest.questions.length > 1) {
+      setProtocolReviewRequest(prev => ({
+        ...prev,
+        questions: prev.questions.filter((_, i) => i !== index)
+      }));
+    }
+  };
+
+  const handleProfessionalSelectionChange = (professionalId: string, checked: boolean) => {
+    if (checked) {
+      setProtocolReviewRequest(prev => ({
+        ...prev,
+        assignedProfessionals: [...prev.assignedProfessionals, professionalId]
+      }));
+    } else {
+      setProtocolReviewRequest(prev => ({
+        ...prev,
+        assignedProfessionals: prev.assignedProfessionals.filter(id => id !== professionalId)
+      }));
+    }
+  };
+
+  const handleViewProtocolReviewDetails = (review: ProtocolReview) => {
+    setSelectedProtocolReview(review);
+    setShowProtocolReviewDetailsModal(true);
+  };
+
+  const handleViewProtocolReviewResponses = (review: ProtocolReview) => {
+    setSelectedProtocolReview(review);
+    setShowProtocolReviewResponsesModal(true);
   };
 
   if (loading) {
@@ -661,12 +793,51 @@ const PMPortalPage: React.FC = () => {
                             </div>
                           </div>
 
+                          {/* Protocol Review Status */}
+                          <div className="mb-4">
+                            {(() => {
+                              const trialReviews = protocolReviews.filter(pr => pr.trialId === trial.id);
+                              if (trialReviews.length > 0) {
+                                const completedReviews = trialReviews.filter(pr => pr.status === 'Completed').length;
+                                const inProgressReviews = trialReviews.filter(pr => pr.status === 'In_Progress').length;
+                                
+                                return (
+                                  <div className="bg-slate-50 rounded-lg p-3">
+                                    <h4 className="text-sm font-medium text-slate-700 mb-2">Protocol Reviews</h4>
+                                    <div className="flex items-center space-x-4 text-xs">
+                                      <span className="text-slate-600">
+                                        Total: {trialReviews.length}
+                                      </span>
+                                      {completedReviews > 0 && (
+                                        <span className="text-green-600">
+                                          ✓ {completedReviews} completed
+                                        </span>
+                                      )}
+                                      {inProgressReviews > 0 && (
+                                        <span className="text-blue-600">
+                                          ⏳ {inProgressReviews} in progress
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            })()}
+                          </div>
+
                           {/* Action Buttons */}
                           <div className="flex items-center justify-between pt-4 border-t border-slate-200">
                             <div className="flex items-center space-x-4 text-sm text-slate-500">
                               <span>Updated: {new Date(trial.updatedAt).toLocaleDateString()}</span>
                             </div>
                             <div className="flex items-center space-x-2">
+                              <button
+                                onClick={() => handleInitiateProtocolReview(trial)}
+                                className="px-3 py-1 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors duration-200"
+                              >
+                                Initiate Protocol Review
+                              </button>
                               <Link
                                 to={`/dashboard/trials/${trial.id}`}
                                 className="px-3 py-1 text-sm border border-slate-300 rounded-md hover:bg-slate-50 transition-colors duration-200"
@@ -996,6 +1167,167 @@ const PMPortalPage: React.FC = () => {
                         className="px-4 py-2 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition-colors"
                       >
                         Add First Investigator
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'protocol-reviews' && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-xl font-bold text-slate-900">Protocol Reviews Management</h2>
+                  </div>
+
+                  {protocolReviews.length > 0 ? (
+                    <div className="space-y-4">
+                      {protocolReviews.map((review) => {
+                        const dueDate = review.dueDate ? new Date(review.dueDate) : null;
+                        const isOverdue = dueDate && dueDate < new Date();
+                        const completedResponses = review.responses.filter(r => r.status === 'Completed').length;
+                        const totalResponses = review.assignedProfessionals.length;
+                        const progressPercentage = totalResponses > 0 ? (completedResponses / totalResponses) * 100 : 0;
+
+                        return (
+                          <div key={review.id} className="border border-slate-200 rounded-lg p-6 hover:shadow-md transition-shadow">
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="flex-1">
+                                <div className="flex items-center space-x-3 mb-2">
+                                  <h3 className="text-lg font-semibold text-slate-900">{review.title}</h3>
+                                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                    review.status === 'Completed' 
+                                      ? 'bg-green-100 text-green-800'
+                                      : review.status === 'In_Progress'
+                                        ? 'bg-blue-100 text-blue-800'
+                                        : review.status === 'Sent'
+                                          ? 'bg-yellow-100 text-yellow-800'
+                                          : 'bg-gray-100 text-gray-800'
+                                  }`}>
+                                    {review.status.replace('_', ' ')}
+                                  </span>
+                                </div>
+                                <p className="text-slate-600 text-sm mb-3 line-clamp-2">{review.description}</p>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                                  <div>
+                                    <span className="text-slate-500">Trial:</span>
+                                    <p className="font-medium text-slate-900">{review.trialTitle}</p>
+                                  </div>
+                                  <div>
+                                    <span className="text-slate-500">Protocol:</span>
+                                    <p className="font-medium text-slate-900">{review.protocol}</p>
+                                  </div>
+                                  <div>
+                                    <span className="text-slate-500">Questions:</span>
+                                    <p className="font-medium text-slate-900">{review.questions.length} questions</p>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Progress Section */}
+                            <div className="mb-4">
+                              <div className="flex items-center justify-between text-sm mb-2">
+                                <span className="text-slate-600">Response Progress</span>
+                                <span className="font-medium text-slate-900">
+                                  {completedResponses} / {totalResponses} completed
+                                </span>
+                              </div>
+                              <div className="w-full bg-slate-200 rounded-full h-2">
+                                <div
+                                  className="bg-green-600 h-2 rounded-full transition-all duration-300"
+                                  style={{ width: `${progressPercentage}%` }}
+                                ></div>
+                              </div>
+                              <div className="text-xs text-slate-500 mt-1">
+                                {progressPercentage.toFixed(1)}% response rate
+                              </div>
+                            </div>
+
+                            {/* Due Date and Created Info */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 text-sm">
+                              {dueDate && (
+                                <div>
+                                  <span className="text-slate-500">Due Date:</span>
+                                  <p className={`font-medium ${isOverdue ? 'text-red-600' : 'text-slate-900'}`}>
+                                    {dueDate.toLocaleDateString()}
+                                    {isOverdue && ' (Overdue)'}
+                                  </p>
+                                </div>
+                              )}
+                              <div>
+                                <span className="text-slate-500">Created:</span>
+                                <p className="font-medium text-slate-900">{new Date(review.createdAt).toLocaleDateString()}</p>
+                              </div>
+                            </div>
+
+                            {/* Assigned Professionals */}
+                            <div className="mb-4">
+                              <h4 className="text-sm font-medium text-slate-700 mb-2">Assigned Professionals:</h4>
+                              <div className="flex flex-wrap gap-2">
+                                {review.assignedProfessionals.map(profId => {
+                                  const investigator = investigators.find(inv => inv.id === profId);
+                                  const response = review.responses.find(r => r.professionalId === profId);
+                                  
+                                  if (investigator) {
+                                    return (
+                                      <span 
+                                        key={profId} 
+                                        className={`px-2 py-1 text-xs rounded-full ${
+                                          response?.status === 'Completed'
+                                            ? 'bg-green-100 text-green-800'
+                                            : response?.status === 'In_Progress'
+                                              ? 'bg-blue-100 text-blue-800'
+                                              : 'bg-gray-100 text-gray-800'
+                                        }`}
+                                      >
+                                        {investigator.firstName} {investigator.lastName}
+                                        {response?.status === 'Completed' && ' ✓'}
+                                        {response?.status === 'In_Progress' && ' ⏳'}
+                                      </span>
+                                    );
+                                  }
+                                  return null;
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+                              <div className="flex items-center space-x-4 text-sm text-slate-500">
+                                <span>Updated: {new Date(review.createdAt).toLocaleDateString()}</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <button 
+                                  onClick={() => handleViewProtocolReviewDetails(review)}
+                                  className="px-3 py-1 text-sm border border-slate-300 rounded-md hover:bg-slate-50 transition-colors duration-200"
+                                >
+                                  View Details
+                                </button>
+                                <button 
+                                  onClick={() => handleViewProtocolReviewResponses(review)}
+                                  className="px-3 py-1 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors duration-200"
+                                >
+                                  View Responses
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12">
+                      <BookOpen className="h-16 w-16 text-slate-400 mx-auto mb-4" />
+                      <h3 className="text-lg font-medium text-slate-900 mb-2">No Protocol Reviews</h3>
+                      <p className="text-slate-600 mb-6">You haven't created any protocol reviews yet.</p>
+                      <button 
+                        onClick={() => setActiveTab('trials')}
+                        className="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Go to Trials to Create Review
                       </button>
                     </div>
                   )}
@@ -1695,6 +2027,497 @@ const PMPortalPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Protocol Review Modal */}
+      {showProtocolReviewModal && selectedTrial && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-slate-900">
+                Initiate Protocol Review
+              </h3>
+              <button
+                onClick={() => setShowProtocolReviewModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mb-4">
+              <p className="text-sm text-slate-600 mb-2">Trial:</p>
+              <p className="text-slate-900 font-medium">{selectedTrial.title}</p>
+              <p className="text-slate-600 text-sm">Protocol: {selectedTrial.protocol}</p>
+            </div>
+
+            <form onSubmit={(e) => { e.preventDefault(); handleConfirmProtocolReview(); }} className="space-y-6">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">Review Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={protocolReviewRequest.title}
+                  onChange={(e) => setProtocolReviewRequest(prev => ({...prev, title: e.target.value}))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="e.g., Protocol Review for Phase III Study"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">Description *</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={protocolReviewRequest.description}
+                  onChange={(e) => setProtocolReviewRequest(prev => ({...prev, description: e.target.value}))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Provide details about what needs to be reviewed..."
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">Due Date</label>
+                <input
+                  type="date"
+                  value={protocolReviewRequest.dueDate}
+                  onChange={(e) => setProtocolReviewRequest(prev => ({...prev, dueDate: e.target.value}))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Assign Professionals */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">Assign to Professionals</label>
+                <div className="max-h-40 overflow-y-auto border border-slate-300 rounded-lg p-3">
+                  {investigators.map(investigator => {
+                    const trialProfessionals = selectedTrial.sites.flatMap(siteId => 
+                      investigatorSiteAssociations
+                        .filter(isa => isa.siteId === siteId && isa.trials.includes(selectedTrial.id))
+                        .map(isa => isa.investigatorId)
+                    );
+                    
+                    const isRelevant = trialProfessionals.includes(investigator.id);
+                    
+                    return (
+                      <label key={investigator.id} className={`flex items-center space-x-2 p-2 rounded ${isRelevant ? 'bg-blue-50' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={protocolReviewRequest.assignedProfessionals.includes(investigator.id)}
+                          onChange={(e) => handleProfessionalSelectionChange(investigator.id, e.target.checked)}
+                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <div className="flex-1">
+                          <span className="text-sm font-medium text-slate-700">
+                            {investigator.title} {investigator.firstName} {investigator.lastName}
+                          </span>
+                          {isRelevant && <span className="ml-2 text-xs text-blue-600">(Assigned to this trial)</span>}
+                          <p className="text-xs text-slate-500">{investigator.email}</p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Review Questions */}
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="text-lg font-medium text-slate-900">Review Questions</h4>
+                  <button
+                    type="button"
+                    onClick={addProtocolReviewQuestion}
+                    className="px-3 py-1 bg-blue-100 text-blue-700 text-sm rounded-lg hover:bg-blue-200 transition-colors"
+                  >
+                    Add Question
+                  </button>
+                </div>
+
+                {protocolReviewRequest.questions.map((question, qIndex) => (
+                  <div key={qIndex} className="border border-slate-200 rounded-lg p-4 mb-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h5 className="font-medium text-slate-800">Question {qIndex + 1}</h5>
+                      {protocolReviewRequest.questions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeProtocolReviewQuestion(qIndex)}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Question</label>
+                        <input
+                          type="text"
+                          value={question.question}
+                          onChange={(e) => updateProtocolReviewQuestion(qIndex, 'question', e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="Enter your question..."
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Options</label>
+                        {question.options.map((option, oIndex) => (
+                          <div key={oIndex} className="mb-2">
+                            <input
+                              type="text"
+                              value={option}
+                              onChange={(e) => {
+                                const newOptions = [...question.options];
+                                newOptions[oIndex] = e.target.value;
+                                updateProtocolReviewQuestion(qIndex, 'options', newOptions);
+                              }}
+                              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              placeholder={`Option ${oIndex + 1}`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex space-x-3 pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowProtocolReviewModal(false)}
+                  className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!protocolReviewRequest.title || !protocolReviewRequest.description || protocolReviewRequest.assignedProfessionals.length === 0}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors flex items-center justify-center space-x-2"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>Send Protocol Review</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Protocol Review Details Modal */}
+      {showProtocolReviewDetailsModal && selectedProtocolReview && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-slate-900">
+                Protocol Review Details
+              </h3>
+              <button
+                onClick={() => setShowProtocolReviewDetailsModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-6">
+              {/* Basic Information */}
+              <div className="bg-slate-50 rounded-lg p-4">
+                <h4 className="text-lg font-medium text-slate-900 mb-4">Review Information</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Title</p>
+                    <p className="text-slate-900">{selectedProtocolReview.title}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Protocol</p>
+                    <p className="text-slate-900">{selectedProtocolReview.protocol}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Trial</p>
+                    <p className="text-slate-900">{selectedProtocolReview.trialTitle}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Status</p>
+                    <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
+                      selectedProtocolReview.status === 'Completed' 
+                        ? 'bg-green-100 text-green-800'
+                        : selectedProtocolReview.status === 'In_Progress'
+                          ? 'bg-blue-100 text-blue-800'
+                          : selectedProtocolReview.status === 'Sent'
+                            ? 'bg-yellow-100 text-yellow-800'
+                            : 'bg-gray-100 text-gray-800'
+                    }`}>
+                      {selectedProtocolReview.status.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Created</p>
+                    <p className="text-slate-900">{new Date(selectedProtocolReview.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  {selectedProtocolReview.dueDate && (
+                    <div>
+                      <p className="text-sm font-medium text-slate-700">Due Date</p>
+                      <p className="text-slate-900">{new Date(selectedProtocolReview.dueDate).toLocaleDateString()}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <h4 className="text-lg font-medium text-slate-900 mb-3">Description</h4>
+                <p className="text-slate-700 bg-slate-50 rounded-lg p-4">{selectedProtocolReview.description}</p>
+              </div>
+
+              {/* Assigned Professionals */}
+              <div>
+                <h4 className="text-lg font-medium text-slate-900 mb-3">Assigned Professionals</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {selectedProtocolReview.assignedProfessionals.map(profId => {
+                    const investigator = investigators.find(inv => inv.id === profId);
+                    const response = selectedProtocolReview.responses.find(r => r.professionalId === profId);
+                    
+                    if (investigator) {
+                      return (
+                        <div key={profId} className="border border-slate-200 rounded-lg p-4">
+                          <div className="flex items-center justify-between mb-2">
+                            <h5 className="font-medium text-slate-900">
+                              {investigator.title} {investigator.firstName} {investigator.lastName}
+                            </h5>
+                            <span className={`px-2 py-1 text-xs rounded-full font-medium ${
+                              response?.status === 'Completed'
+                                ? 'bg-green-100 text-green-800'
+                                : response?.status === 'In_Progress'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {response?.status || 'Pending'}
+                            </span>
+                          </div>
+                          <p className="text-sm text-slate-600">{investigator.email}</p>
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {investigator.specializations.slice(0, 2).map((spec, index) => (
+                              <span key={index} className="px-2 py-1 bg-purple-100 text-purple-800 text-xs rounded">
+                                {spec}
+                              </span>
+                            ))}
+                          </div>
+                          {response?.completedAt && (
+                            <p className="text-xs text-slate-500 mt-2">
+                              Completed: {new Date(response.completedAt).toLocaleDateString()}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    }
+                    return null;
+                  })}
+                </div>
+              </div>
+
+              {/* Questions */}
+              <div>
+                <h4 className="text-lg font-medium text-slate-900 mb-3">Review Questions</h4>
+                <div className="space-y-4">
+                  {selectedProtocolReview.questions.map((question, index) => (
+                    <div key={question.id} className="border border-slate-200 rounded-lg p-4">
+                      <h5 className="font-medium text-slate-900 mb-3">
+                        Question {index + 1}
+                      </h5>
+                      <p className="text-slate-700 mb-3">{question.question}</p>
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium text-slate-700">Options:</p>
+                        {question.options.map((option, optIndex) => (
+                          <div key={optIndex} className="flex items-center space-x-2">
+                            <span className="text-sm text-slate-500 w-6">{String.fromCharCode(65 + optIndex)}.</span>
+                            <span className="text-sm text-slate-700">{option}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-4 border-t border-slate-200">
+                <button
+                  onClick={() => setShowProtocolReviewDetailsModal(false)}
+                  className="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Protocol Review Responses Modal */}
+      {showProtocolReviewResponsesModal && selectedProtocolReview && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-6xl mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-xl font-semibold text-slate-900">
+                  Protocol Review Responses
+                </h3>
+                <p className="text-sm text-slate-600">{selectedProtocolReview.title}</p>
+              </div>
+              <button
+                onClick={() => setShowProtocolReviewResponsesModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-6">
+              {/* Summary */}
+              <div className="bg-slate-50 rounded-lg p-4">
+                <h4 className="text-lg font-medium text-slate-900 mb-3">Response Summary</h4>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-slate-900">{selectedProtocolReview.assignedProfessionals.length}</div>
+                    <div className="text-sm text-slate-600">Total Assigned</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600">
+                      {selectedProtocolReview.responses.filter(r => r.status === 'Completed').length}
+                    </div>
+                    <div className="text-sm text-slate-600">Completed</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-blue-600">
+                      {selectedProtocolReview.responses.filter(r => r.status === 'In_Progress').length}
+                    </div>
+                    <div className="text-sm text-slate-600">In Progress</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-gray-600">
+                      {selectedProtocolReview.assignedProfessionals.length - selectedProtocolReview.responses.length}
+                    </div>
+                    <div className="text-sm text-slate-600">Pending</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Individual Responses */}
+              <div>
+                <h4 className="text-lg font-medium text-slate-900 mb-3">Individual Responses</h4>
+                <div className="space-y-4">
+                  {selectedProtocolReview.assignedProfessionals.map(profId => {
+                    const investigator = investigators.find(inv => inv.id === profId);
+                    const response = selectedProtocolReview.responses.find(r => r.professionalId === profId);
+                    
+                    if (!investigator) return null;
+
+                    return (
+                      <div key={profId} className="border border-slate-200 rounded-lg p-6">
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <h5 className="font-semibold text-slate-900">
+                              {investigator.title} {investigator.firstName} {investigator.lastName}
+                            </h5>
+                            <p className="text-sm text-slate-600">{investigator.email}</p>
+                          </div>
+                          <span className={`px-3 py-1 text-sm rounded-full font-medium ${
+                            response?.status === 'Completed'
+                              ? 'bg-green-100 text-green-800'
+                              : response?.status === 'In_Progress'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-gray-100 text-gray-800'
+                          }`}>
+                            {response?.status || 'Pending'}
+                          </span>
+                        </div>
+
+                        {response && response.status === 'Completed' ? (
+                          <div className="space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                              {response.startedAt && (
+                                <div>
+                                  <span className="text-slate-500">Started:</span>
+                                  <p className="font-medium text-slate-900">
+                                    {new Date(response.startedAt).toLocaleDateString()}
+                                  </p>
+                                </div>
+                              )}
+                              {response.completedAt && (
+                                <div>
+                                  <span className="text-slate-500">Completed:</span>
+                                  <p className="font-medium text-slate-900">
+                                    {new Date(response.completedAt).toLocaleDateString()}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Answers */}
+                            <div>
+                              <h6 className="font-medium text-slate-700 mb-3">Answers</h6>
+                              <div className="space-y-3">
+                                {response.answers.map((answer, answerIndex) => {
+                                  const question = selectedProtocolReview.questions.find(q => q.id === answer.questionId);
+                                  if (!question) return null;
+
+                                  return (
+                                    <div key={answer.questionId} className="bg-slate-50 rounded-lg p-3">
+                                      <p className="text-sm font-medium text-slate-800 mb-2">
+                                        Q{answerIndex + 1}: {question.question}
+                                      </p>
+                                      <p className="text-sm text-slate-700 mb-2">
+                                        <span className="font-medium">Answer:</span> {question.options[answer.selectedOption]}
+                                      </p>
+                                      {answer.notes && (
+                                        <p className="text-sm text-slate-600">
+                                          <span className="font-medium">Notes:</span> {answer.notes}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* General Notes */}
+                            {response.notes && (
+                              <div>
+                                <h6 className="font-medium text-slate-700 mb-2">General Comments</h6>
+                                <div className="bg-slate-50 rounded-lg p-3">
+                                  <p className="text-sm text-slate-700">{response.notes}</p>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : response && response.status === 'In_Progress' ? (
+                          <div className="text-sm text-slate-600">
+                            <p>Review started on {response.startedAt ? new Date(response.startedAt).toLocaleDateString() : 'N/A'}</p>
+                            <p className="mt-2">Current progress: {response.answers.length} of {selectedProtocolReview.questions.length} questions answered</p>
+                          </div>
+                        ) : (
+                          <div className="text-sm text-slate-500">
+                            <p>No response submitted yet</p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-4 border-t border-slate-200">
+                <button
+                  onClick={() => setShowProtocolReviewResponsesModal(false)}
+                  className="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

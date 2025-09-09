@@ -270,3 +270,49 @@ export interface SortConfig {
   field: SortField;
   direction: SortDirection;
 }
+
+// Protocol Review interfaces
+export interface ProtocolReviewQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctAnswer?: number; // Optional - for PM to set if needed
+}
+
+export interface ProtocolReview {
+  id: string;
+  trialId: string;
+  trialTitle: string;
+  protocol: string;
+  title: string;
+  description: string;
+  questions: ProtocolReviewQuestion[];
+  createdBy: string; // PM ID
+  createdByName: string;
+  createdAt: Date;
+  status: 'Draft' | 'Sent' | 'In_Progress' | 'Completed' | 'Overdue';
+  dueDate?: Date;
+  assignedProfessionals: string[]; // Investigator IDs
+  responses: ProtocolReviewResponse[];
+}
+
+export interface ProtocolReviewResponse {
+  id: string;
+  protocolReviewId: string;
+  professionalId: string;
+  professionalName: string;
+  answers: { questionId: string; selectedOption: number; notes?: string }[];
+  status: 'Pending' | 'In_Progress' | 'Completed';
+  startedAt?: Date;
+  completedAt?: Date;
+  notes?: string;
+}
+
+export interface CreateProtocolReviewData {
+  trialId: string;
+  title: string;
+  description: string;
+  questions: Omit<ProtocolReviewQuestion, 'id'>[];
+  dueDate?: Date;
+  assignedProfessionals: string[];
+}

@@ -16,7 +16,11 @@ import {
   TrainingRequest,
   CreateTrainingRequestData,
   AssessmentQuestion,
-  TrainingAttempt
+  TrainingAttempt,
+  ProtocolReview,
+  ProtocolReviewResponse,
+  CreateProtocolReviewData,
+  ProtocolReviewQuestion
 } from '../types/dashboard';
 
 // Mock data storage
@@ -686,6 +690,85 @@ let trainingRequests: TrainingRequest[] = [
   }
 ];
 
+// Protocol Reviews mock data
+let protocolReviews: ProtocolReview[] = [
+  {
+    id: 'pr1',
+    trialId: '1',
+    trialTitle: 'Phase III Study of Immunotherapy for Advanced Lung Cancer',
+    protocol: 'CTI-LUNG-2024-001',
+    title: 'Protocol Review for Advanced Lung Cancer Study',
+    description: 'Review of the updated protocol for the Phase III immunotherapy study. Please review the changes in patient inclusion criteria and safety monitoring procedures.',
+    questions: [
+      {
+        id: 'prq1',
+        question: 'Do you agree with the updated inclusion criteria for advanced NSCLC patients?',
+        options: [
+          'Strongly agree - criteria are appropriate',
+          'Agree with minor concerns',
+          'Disagree - criteria too restrictive',
+          'Strongly disagree - major concerns'
+        ]
+      },
+      {
+        id: 'prq2',
+        question: 'How do you assess the proposed safety monitoring frequency?',
+        options: [
+          'Appropriate - no changes needed',
+          'Too frequent - would burden patients',
+          'Too infrequent - safety concerns',
+          'Needs modification for specific patient groups'
+        ]
+      },
+      {
+        id: 'prq3',
+        question: 'Are the biomarker requirements clearly defined and feasible?',
+        options: [
+          'Yes - clear and feasible',
+          'Mostly clear with minor questions',
+          'Unclear - needs clarification',
+          'Not feasible with current resources'
+        ]
+      }
+    ],
+    createdBy: 'pm1',
+    createdByName: 'Project Manager',
+    createdAt: new Date('2024-09-09'),
+    status: 'Completed',
+    dueDate: new Date('2024-09-25'),
+    assignedProfessionals: ['inv1'],
+    responses: [
+      {
+        id: 'prr1',
+        protocolReviewId: 'pr1',
+        professionalId: 'inv1',
+        professionalName: 'Dr. Sarah Johnson',
+        answers: [
+          {
+            questionId: 'prq1',
+            selectedOption: 0,
+            notes: 'The updated inclusion criteria are well-defined and appropriate for the target patient population.'
+          },
+          {
+            questionId: 'prq2',
+            selectedOption: 0,
+            notes: 'The monitoring frequency aligns with standard protocols and ensures patient safety.'
+          },
+          {
+            questionId: 'prq3',
+            selectedOption: 0,
+            notes: 'All biomarker requirements are clearly specified and feasible with current laboratory capabilities.'
+          }
+        ],
+        status: 'Completed',
+        startedAt: new Date('2024-09-10'),
+        completedAt: new Date('2024-09-12'),
+        notes: 'Overall, the protocol updates are comprehensive and well-structured. The changes enhance both patient safety and study integrity. I recommend proceeding with the implementation as proposed.'
+      }
+    ]
+  }
+];
+
 // Service functions
 export const dashboardService = {
   // Trials
@@ -1091,5 +1174,132 @@ export const dashboardService = {
       completedTrials,
       averageEnrollmentRate
     });
+  },
+
+  // Protocol Reviews
+  async getProtocolReviews(): Promise<ProtocolReview[]> {
+    return Promise.resolve([...protocolReviews]);
+  },
+
+  async getProtocolReviewsByTrial(trialId: string): Promise<ProtocolReview[]> {
+    const reviews = protocolReviews.filter(pr => pr.trialId === trialId);
+    return Promise.resolve(reviews);
+  },
+
+  async getProtocolReviewsByProfessional(professionalId: string): Promise<ProtocolReview[]> {
+    const reviews = protocolReviews.filter(pr => 
+      pr.assignedProfessionals.includes(professionalId)
+    );
+    return Promise.resolve(reviews);
+  },
+
+  async getProtocolReview(id: string): Promise<ProtocolReview | null> {
+    const review = protocolReviews.find(pr => pr.id === id);
+    return Promise.resolve(review || null);
+  },
+
+  async createProtocolReview(data: CreateProtocolReviewData): Promise<ProtocolReview> {
+    const trial = trials.find(t => t.id === data.trialId);
+    if (!trial) throw new Error('Trial not found');
+
+    const newReview: ProtocolReview = {
+      id: `pr${Date.now()}`,
+      trialTitle: trial.title,
+      protocol: trial.protocol,
+      ...data,
+      questions: data.questions.map((q, index) => ({
+        ...q,
+        id: `prq${Date.now()}_${index}`
+      })),
+      createdBy: 'pm1', // Should be current user ID
+      createdByName: 'Project Manager', // Should be current user name
+      createdAt: new Date(),
+      status: 'Sent',
+      responses: []
+    };
+
+    protocolReviews.push(newReview);
+    return Promise.resolve(newReview);
+  },
+
+  async startProtocolReview(protocolReviewId: string, professionalId: string): Promise<ProtocolReviewResponse | null> {
+    const reviewIndex = protocolReviews.findIndex(pr => pr.id === protocolReviewId);
+    if (reviewIndex === -1) return Promise.resolve(null);
+
+    const review = protocolReviews[reviewIndex];
+    const professional = investigators.find(inv => inv.id === professionalId);
+    if (!professional) return Promise.resolve(null);
+
+    // Check if response already exists
+    let response = review.responses.find(r => r.professionalId === professionalId);
+    
+    if (!response) {
+      // Create new response
+      response = {
+        id: `prr${Date.now()}`,
+        protocolReviewId,
+        professionalId,
+        professionalName: `${professional.title} ${professional.firstName} ${professional.lastName}`,
+        answers: [],
+        status: 'In_Progress',
+        startedAt: new Date()
+      };
+      
+      review.responses.push(response);
+    } else if (response.status === 'Pending') {
+      // Update existing response to in progress
+      response.status = 'In_Progress';
+      response.startedAt = new Date();
+    }
+
+    // Update review status if it's the first response
+    if (review.status === 'Sent') {
+      review.status = 'In_Progress';
+    }
+
+    return Promise.resolve(response);
+  },
+
+  async submitProtocolReviewResponse(
+    protocolReviewId: string,
+    professionalId: string,
+    answers: { questionId: string; selectedOption: number; notes?: string }[],
+    notes?: string
+  ): Promise<ProtocolReviewResponse | null> {
+    const reviewIndex = protocolReviews.findIndex(pr => pr.id === protocolReviewId);
+    if (reviewIndex === -1) return Promise.resolve(null);
+
+    const review = protocolReviews[reviewIndex];
+    const responseIndex = review.responses.findIndex(r => r.professionalId === professionalId);
+    
+    if (responseIndex === -1) return Promise.resolve(null);
+
+    // Update the response
+    review.responses[responseIndex] = {
+      ...review.responses[responseIndex],
+      answers,
+      notes,
+      status: 'Completed',
+      completedAt: new Date()
+    };
+
+    // Check if all assigned professionals have completed
+    const allCompleted = review.assignedProfessionals.every(profId => 
+      review.responses.some(r => r.professionalId === profId && r.status === 'Completed')
+    );
+
+    if (allCompleted) {
+      review.status = 'Completed';
+    }
+
+    return Promise.resolve(review.responses[responseIndex]);
+  },
+
+  async getProtocolReviewResponse(protocolReviewId: string, professionalId: string): Promise<ProtocolReviewResponse | null> {
+    const review = protocolReviews.find(pr => pr.id === protocolReviewId);
+    if (!review) return Promise.resolve(null);
+
+    const response = review.responses.find(r => r.professionalId === professionalId);
+    return Promise.resolve(response || null);
   }
 };
