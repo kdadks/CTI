@@ -14,6 +14,7 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 
 // Dashboard imports
 import PMPortalPage from './pages/PMPortalPage';
+import ExecutiveDashboardPage from './pages/ExecutiveDashboardPage';
 import TrialsListPage from './pages/TrialsListPage';
 import CreateTrialPage from './pages/CreateTrialPage';
 import EditTrialPage from './pages/EditTrialPage';
@@ -61,6 +62,14 @@ function App() {
                   fallbackMessage="Dashboard access is restricted to Project Managers and Administrators only."
                 >
                   <PMPortalPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/executive-dashboard" element={
+                <ProtectedRoute 
+                  allowedRoles={['executive', 'admin']}
+                  fallbackMessage="Executive Dashboard access is restricted to Executives and Administrators only."
+                >
+                  <ExecutiveDashboardPage />
                 </ProtectedRoute>
               } />
               <Route path="/dashboard/trials" element={

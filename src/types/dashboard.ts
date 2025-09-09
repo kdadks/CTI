@@ -316,3 +316,26 @@ export interface CreateProtocolReviewData {
   dueDate?: Date;
   assignedProfessionals: string[];
 }
+
+// Notification interfaces
+export interface Notification {
+  id: string;
+  userId: string;
+  type: 'activity' | 'task' | 'alert' | 'reminder';
+  category: 'protocol_review' | 'training' | 'trial' | 'site' | 'system';
+  title: string;
+  message: string;
+  isRead: boolean;
+  isImportant: boolean;
+  actionUrl?: string;
+  actionLabel?: string;
+  createdAt: Date;
+  expiresAt?: Date;
+  metadata?: {
+    trialId?: string;
+    siteId?: string;
+    protocolReviewId?: string;
+    trainingRequestId?: string;
+    [key: string]: any;
+  };
+}

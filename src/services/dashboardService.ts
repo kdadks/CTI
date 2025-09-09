@@ -20,7 +20,8 @@ import {
   ProtocolReview,
   ProtocolReviewResponse,
   CreateProtocolReviewData,
-  ProtocolReviewQuestion
+  ProtocolReviewQuestion,
+  Notification
 } from '../types/dashboard';
 
 // Mock data storage
@@ -769,6 +770,223 @@ let protocolReviews: ProtocolReview[] = [
   }
 ];
 
+// Notifications mock data
+let notifications: Notification[] = [
+  // Project Manager notifications
+  {
+    id: 'n1',
+    userId: 'pm1',
+    type: 'task',
+    category: 'protocol_review',
+    title: 'Protocol Review Completed',
+    message: 'Dr. Sarah Johnson completed the protocol review for CTI-LUNG-2024-001',
+    isRead: false,
+    isImportant: true,
+    actionUrl: '/dashboard/protocol-reviews',
+    actionLabel: 'View Response',
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
+    metadata: {
+      protocolReviewId: 'pr1',
+      trialId: '1',
+      professionalId: 'inv1'
+    }
+  },
+  {
+    id: 'n2',
+    userId: 'pm1',
+    type: 'activity',
+    category: 'trial',
+    title: 'New Patient Enrolled',
+    message: '3 new patients enrolled in Phase III Lung Cancer trial today',
+    isRead: false,
+    isImportant: false,
+    actionUrl: '/dashboard/trials/1',
+    actionLabel: 'View Trial',
+    createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000), // 4 hours ago
+    metadata: {
+      trialId: '1',
+      enrollmentCount: 3
+    }
+  },
+  {
+    id: 'n3',
+    userId: 'pm1',
+    type: 'alert',
+    category: 'training',
+    title: 'Training Request Overdue',
+    message: 'GCP Refresher Training for Dr. Michael O\'Brien is overdue',
+    isRead: false,
+    isImportant: true,
+    actionUrl: '/dashboard/investigators',
+    actionLabel: 'View Training',
+    createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000), // 6 hours ago
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // Expires in 24 hours
+    metadata: {
+      trainingRequestId: 'tr2',
+      investigatorId: 'inv2'
+    }
+  },
+  {
+    id: 'n4',
+    userId: 'pm1',
+    type: 'reminder',
+    category: 'site',
+    title: 'Site Inspection Due',
+    message: 'Cork University Hospital inspection scheduled for next week',
+    isRead: true,
+    isImportant: false,
+    actionUrl: '/dashboard/sites',
+    actionLabel: 'View Site',
+    createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago
+    metadata: {
+      siteId: '2'
+    }
+  },
+
+  // Professional notifications (for inv1 - Dr. Sarah Johnson)
+  {
+    id: 'n5',
+    userId: 'inv1',
+    type: 'task',
+    category: 'protocol_review',
+    title: 'New Protocol Review Assigned',
+    message: 'You have been assigned a protocol review for Advanced Lung Cancer Study',
+    isRead: false,
+    isImportant: true,
+    actionUrl: '/professional-portal',
+    actionLabel: 'Start Review',
+    createdAt: new Date(Date.now() - 1 * 60 * 60 * 1000), // 1 hour ago
+    metadata: {
+      protocolReviewId: 'pr1',
+      trialId: '1'
+    }
+  },
+  {
+    id: 'n6',
+    userId: 'inv1',
+    type: 'activity',
+    category: 'training',
+    title: 'Training Completed',
+    message: 'You successfully completed Protocol-Specific Training with 95% score',
+    isRead: false,
+    isImportant: false,
+    actionUrl: '/professional-portal',
+    actionLabel: 'View Certificate',
+    createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000), // 3 hours ago
+    metadata: {
+      trainingRequestId: 'tr4',
+      score: 95
+    }
+  },
+  {
+    id: 'n7',
+    userId: 'inv1',
+    type: 'reminder',
+    category: 'trial',
+    title: 'Patient Follow-up Due',
+    message: '5 patients require follow-up visits this week for CTI-LUNG-2024-001',
+    isRead: true,
+    isImportant: false,
+    actionUrl: '/professional-portal',
+    actionLabel: 'View Schedule',
+    createdAt: new Date(Date.now() - 8 * 60 * 60 * 1000), // 8 hours ago
+    metadata: {
+      trialId: '1',
+      patientCount: 5
+    }
+  },
+
+  // Executive notifications (for exec1 - David O'Sullivan)
+  {
+    id: 'n8',
+    userId: 'exec1',
+    type: 'alert',
+    category: 'budget',
+    title: 'Budget Threshold Exceeded',
+    message: 'CTI-LUNG-2024-001 has exceeded 85% of allocated budget',
+    isRead: false,
+    isImportant: true,
+    actionUrl: '/executive-dashboard',
+    actionLabel: 'View Budget Report',
+    createdAt: new Date(Date.now() - 30 * 60 * 1000), // 30 minutes ago
+    metadata: {
+      trialId: '1',
+      budgetUtilization: 87,
+      threshold: 85
+    }
+  },
+  {
+    id: 'n9',
+    userId: 'exec1',
+    type: 'activity',
+    category: 'enrollment',
+    title: 'Enrollment Milestone Achieved',
+    message: 'Multi-site breast cancer trial reached 75% enrollment target',
+    isRead: false,
+    isImportant: false,
+    actionUrl: '/executive-dashboard',
+    actionLabel: 'View Progress',
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
+    metadata: {
+      trialId: '2',
+      enrollmentPercent: 75,
+      milestone: 'three_quarters'
+    }
+  },
+  {
+    id: 'n10',
+    userId: 'exec1',
+    type: 'task',
+    category: 'compliance',
+    title: 'Regulatory Review Required',
+    message: 'Phase II Colorectal study requires regulatory approval review',
+    isRead: false,
+    isImportant: true,
+    actionUrl: '/executive-dashboard',
+    actionLabel: 'Review Submission',
+    createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000), // 4 hours ago
+    metadata: {
+      trialId: '3',
+      reviewType: 'regulatory',
+      deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days from now
+    }
+  },
+  {
+    id: 'n11',
+    userId: 'exec1',
+    type: 'reminder',
+    category: 'site',
+    title: 'Site Performance Review',
+    message: 'Quarterly performance review due for all active sites',
+    isRead: true,
+    isImportant: false,
+    actionUrl: '/executive-dashboard',
+    actionLabel: 'View Site Metrics',
+    createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000), // 12 hours ago
+    metadata: {
+      reviewType: 'quarterly',
+      siteCount: 12
+    }
+  },
+  {
+    id: 'n12',
+    userId: 'exec1',
+    type: 'activity',
+    category: 'financial',
+    title: 'Monthly Financial Report Available',
+    message: 'January 2024 financial summary has been generated',
+    isRead: false,
+    isImportant: false,
+    actionUrl: '/executive-dashboard',
+    actionLabel: 'View Report',
+    createdAt: new Date(Date.now() - 18 * 60 * 60 * 1000), // 18 hours ago
+    metadata: {
+      reportPeriod: '2024-01',
+      reportType: 'monthly_financial'
+    }
+  }
+];
+
 // Service functions
 export const dashboardService = {
   // Trials
@@ -1301,5 +1519,55 @@ export const dashboardService = {
 
     const response = review.responses.find(r => r.professionalId === professionalId);
     return Promise.resolve(response || null);
+  },
+
+  // Notifications
+  async getNotifications(userId: string): Promise<Notification[]> {
+    const userNotifications = notifications
+      .filter(n => n.userId === userId)
+      .filter(n => !n.expiresAt || n.expiresAt > new Date())
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return Promise.resolve(userNotifications);
+  },
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const userNotifications = await this.getNotifications(userId);
+    const unreadCount = userNotifications.filter(n => !n.isRead).length;
+    return Promise.resolve(unreadCount);
+  },
+
+  async markNotificationAsRead(notificationId: string): Promise<void> {
+    const index = notifications.findIndex(n => n.id === notificationId);
+    if (index !== -1) {
+      notifications[index].isRead = true;
+    }
+    return Promise.resolve();
+  },
+
+  async markAllNotificationsAsRead(userId: string): Promise<void> {
+    notifications.forEach(notification => {
+      if (notification.userId === userId) {
+        notification.isRead = true;
+      }
+    });
+    return Promise.resolve();
+  },
+
+  async deleteNotification(notificationId: string): Promise<void> {
+    const index = notifications.findIndex(n => n.id === notificationId);
+    if (index !== -1) {
+      notifications.splice(index, 1);
+    }
+    return Promise.resolve();
+  },
+
+  async createNotification(notification: Omit<Notification, 'id' | 'createdAt'>): Promise<Notification> {
+    const newNotification: Notification = {
+      ...notification,
+      id: `n${Date.now()}`,
+      createdAt: new Date()
+    };
+    notifications.push(newNotification);
+    return Promise.resolve(newNotification);
   }
 };

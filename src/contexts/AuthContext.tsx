@@ -5,7 +5,7 @@ interface User {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'patient' | 'professional' | 'project_manager' | 'admin';
+  role: 'patient' | 'professional' | 'project_manager' | 'admin' | 'executive';
 }
 
 interface AuthContextType {
@@ -59,7 +59,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           role: 'project_manager'
         },
         'dr.johnson@stjames.ie': {
-          id: 'prof1',
+          id: 'inv1',
           email: 'dr.johnson@stjames.ie',
           firstName: 'Dr. Sarah',
           lastName: 'Johnson',
@@ -78,6 +78,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           firstName: 'John',
           lastName: 'Smith',
           role: 'patient'
+        },
+        'executive@cti.ie': {
+          id: 'exec1',
+          email: 'executive@cti.ie',
+          firstName: 'David',
+          lastName: 'O\'Sullivan',
+          role: 'executive'
         }
       };
 
